@@ -95,4 +95,23 @@ if [[ -n "$SOUND_ENABLE_SOUNDCARD_INPUT" ]]; then
   route_input_source
 fi
 
+# Custom (dad-stereo): optionally set the hardware output volume once PulseAudio is up.
+# Set the device variable SOUND_OUTPUT_HW_VOLUME to a percentage (e.g. 100) to enable.
+# On the Pi 3 headphone jack, 100% equals +4 dB on the PCM mixer.
+if [[ -n "$SOUND_OUTPUT_HW_VOLUME" ]]; then
+  (
+    for _ in $(seq 1 60); do
+      sleep 2
+      pactl info >/dev/null 2>&1 && break
+    done
+    sleep 3
+    HW_SINK="$(cat /run/pulse/pulseaudio.sink 2>/dev/null || true)"
+    if [[ -n "$HW_SINK" ]] && pactl set-sink-volume "$HW_SINK" "${SOUND_OUTPUT_HW_VOLUME}%"; then
+      echo "Set hardware output '$HW_SINK' volume to ${SOUND_OUTPUT_HW_VOLUME}%."
+    else
+      echo "Could not set hardware output volume (sink: '${HW_SINK:-none}')."
+    fi
+  ) &
+fi
+
 exec pulseaudio
